@@ -258,6 +258,7 @@ debug.sf.late.sf.duration=12333333
 debug.sf.late.sf.duration.60=15666666
 debug.sf.late.sf.duration.120=12333333
 debug.sf.treat_170m_as_sRGB=1
+debug.sf.frame_rate_multiple_threshold?=120
 debug.sf.use_phase_offsets_as_durations=1
 ro.hardware.egl=adreno
 ro.hardware.vulkan=adreno
