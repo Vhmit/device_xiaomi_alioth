@@ -21,7 +21,8 @@ import android.os.Bundle;
 import androidx.preference.Preference;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.PreferenceFragment;
-import androidx.preference.SwitchPreference;
+import androidx.preference.SwitchPreferenceCompat;
+import android.provider.Settings;
 
 import org.lineageos.settings.R;
 import org.lineageos.settings.display.DisplayNodes;
@@ -30,12 +31,13 @@ import org.lineageos.settings.utils.FileUtils;
 public class DisplaySettingsFragment extends PreferenceFragment implements
         OnPreferenceChangeListener {
 
-    private SwitchPreference mDcDimmingPreference;
+    private SwitchPreferenceCompat mDcDimmingPreference;
     private String DC_DIMMING_ENABLE_KEY;
     private String DC_DIMMING_NODE;
-    private SwitchPreference mHBMPreference;
+    private SwitchPreferenceCompat mHBMPreference;
     private String HBM_ENABLE_KEY;
     private String HBM_NODE;
+    private String BACKLIGHT_NODE;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -43,9 +45,10 @@ public class DisplaySettingsFragment extends PreferenceFragment implements
         DC_DIMMING_NODE = DisplayNodes.getDcDimmingNode();
         HBM_ENABLE_KEY = DisplayNodes.getHbmEnableKey();
         HBM_NODE = DisplayNodes.getHbmNode();
+        BACKLIGHT_NODE = DisplayNodes.getBacklight();
 
         addPreferencesFromResource(R.xml.display_settings);
-        mDcDimmingPreference = (SwitchPreference) findPreference(DC_DIMMING_ENABLE_KEY);
+        mDcDimmingPreference = (SwitchPreferenceCompat) findPreference(DC_DIMMING_ENABLE_KEY);
         if (FileUtils.fileExists(DC_DIMMING_NODE)) {
             mDcDimmingPreference.setEnabled(true);
             mDcDimmingPreference.setOnPreferenceChangeListener(this);
@@ -53,7 +56,7 @@ public class DisplaySettingsFragment extends PreferenceFragment implements
             mDcDimmingPreference.setSummary(R.string.dc_dimming_enable_summary_not_supported);
             mDcDimmingPreference.setEnabled(false);
         }
-        mHBMPreference = (SwitchPreference) findPreference(HBM_ENABLE_KEY);
+        mHBMPreference = (SwitchPreferenceCompat) findPreference(HBM_ENABLE_KEY);
         if (FileUtils.fileExists(HBM_NODE)) {
             mHBMPreference.setEnabled(true);
             mHBMPreference.setOnPreferenceChangeListener(this);
@@ -69,7 +72,15 @@ public class DisplaySettingsFragment extends PreferenceFragment implements
             FileUtils.writeLine(DC_DIMMING_NODE, (Boolean) newValue ? "1":"0");
         }
         if (HBM_ENABLE_KEY.equals(preference.getKey())) {
+            boolean enabled = (Boolean) newValue;
             FileUtils.writeLine(HBM_NODE, (Boolean) newValue ? "1" : "0");
+
+            if (enabled) {
+                // Set the backlight to its maximum value
+                FileUtils.writeLine(BACKLIGHT_NODE, "2047");
+                // Update the system's screen brightness to maximum
+                Settings.System.putInt(getContext().getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 255);
+            }
         }
         return true;
     }
