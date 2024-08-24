@@ -261,6 +261,9 @@ ro.hardware.keystore_desede=true
 # Media
 ro.odm.build.media_performance_class=30
 
+# mdm helper
+persist.vendor.mdm_helper.fail_action=retry
+
 # NFC
 ro.camera.notify_nfc=1
 
