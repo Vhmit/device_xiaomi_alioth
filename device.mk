@@ -144,6 +144,7 @@ PRODUCT_PACKAGES += \
     gralloc.qcom
 
 $(call soong_config_set,qtidisplay,gralloc_handle_has_reserved_size,true)
+$(call soong_config_set,qtidisplay,target_no_raw10_custom_format,true)
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/display/display_id_4630946736638489729.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/display_id_4630946736638489729.xml
