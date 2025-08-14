@@ -89,6 +89,9 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/lib64/libstagefrightdolby.so',
     ): blob_fixup()
         .replace_needed('libstagefright_foundation.so', 'libstagefright_foundation-v33.so'),
+    'vendor/etc/seccomp_policy/imsrtp.policy': blob_fixup()
+        .regex_replace('socket: 1\n', '')
+        .regex_replace('\nsigreturn: 1', ''),
 }  # fmt: skip
 
 
