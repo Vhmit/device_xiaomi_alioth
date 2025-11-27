@@ -689,4 +689,10 @@
 
     <!-- The amount to scale fullscreen snapshots for Overview and snapshot starting windows. -->
     <item name="config_highResTaskSnapshotScale" format="float" type="dimen">0.8</item>
+
+    <!-- Whether the device supports OEM fast charging -->
+    <bool name="config_hasTurboPowerCharger">true</bool>
+
+    <!-- Reports whether the OEM fast charger is active -->
+    <string name="config_oemFastChargerStatusPath" translatable="false">/sys/class/power_supply/bms/fastcharge_mode</string>
 </resources>
