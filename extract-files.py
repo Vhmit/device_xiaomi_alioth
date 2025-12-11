@@ -92,6 +92,8 @@ blob_fixups: blob_fixups_user_type = {
     'vendor/etc/seccomp_policy/imsrtp.policy': blob_fixup()
         .regex_replace('socket: 1\n', '')
         .regex_replace('\nsigreturn: 1', ''),
+    'vendor/lib64/libdpps.so': blob_fixup()
+        .replace_needed('libtinyxml2.so', 'libtinyxml2-v34.so'),
 }  # fmt: skip
 
 
