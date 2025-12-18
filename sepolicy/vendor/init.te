@@ -4,3 +4,6 @@ allow init same_process_hal_file:file execute;
 allow init adsprpcd_file:file mounton;
 
 set_prop(init, vendor_fingerprint_prop)
+
+# Charge bypass - input_suspend node
+allow init vendor_sysfs_battery_supply:file rw_file_perms;
