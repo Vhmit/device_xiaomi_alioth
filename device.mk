@@ -97,7 +97,7 @@ PRODUCT_PACKAGES += \
     libpiex_shim
 
 $(call soong_config_set,libcameraservice,ext_lib,//$(LOCAL_PATH):libcameraservice_extension.xiaomi.alioth)
-
+$(call soong_config_set_bool,camera,xiaomi_session_client_name,true)
 
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.camera.flash-autofocus.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.flash-autofocus.xml \
