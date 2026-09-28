@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+from mius_poll_fixup import fixup_mius_poll_timeout
 from extract_utils.fixups_blob import (
     blob_fixup,
     blob_fixups_user_type,
@@ -40,6 +41,8 @@ blob_fixups: blob_fixups_user_type = {
         .add_needed('libcrypto_shim.so'),
     'vendor/lib64/mediadrm/libwvdrmengine.so': blob_fixup()
         .add_needed('libcrypto_shim.so'),
+    'vendor/lib64/sensors.mius.proximity.so': blob_fixup()
+        .call(fixup_mius_poll_timeout, need_tmp_dir=False),
     'vendor/etc/init/init.batterysecret.rc': blob_fixup()
         .regex_replace('.*seclabel u:r:batterysecret:s0\n', ''),
     'vendor/etc/libnfc-nci.conf': blob_fixup()
