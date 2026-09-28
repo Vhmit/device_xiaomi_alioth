@@ -16,6 +16,7 @@
 
 package org.lineageos.settings.display;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
@@ -24,6 +25,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.lineageos.settings.R;
+import org.lineageos.settings.vpp.VppSettingsActivity;
 
 public class DisplaySettingsFragment extends SettingsBasePreferenceFragment {
     @Override
@@ -31,6 +33,8 @@ public class DisplaySettingsFragment extends SettingsBasePreferenceFragment {
         setPreferencesFromResource(R.xml.display_settings, rootKey);
         bindPreference(DisplayUtils.DC_DIMMING_KEY, false);
         bindPreference(DisplayUtils.HBM_KEY, true);
+        findPreference("xiaomi_vpp").setIntent(
+                new Intent(requireContext(), VppSettingsActivity.class));
     }
 
     @Override

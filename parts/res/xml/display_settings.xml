@@ -28,4 +28,10 @@
         app:persistent="false"
         android:title="@string/hbm_mode_title"
         android:summary="@string/hbm_mode_summary" />
+
+    <Preference
+        android:key="xiaomi_vpp"
+        android:icon="@drawable/ic_video_settings"
+        android:title="@string/screen_enhance_engine_title"
+        android:summary="@string/screen_enhance_engine_summary" />
 </PreferenceScreen>

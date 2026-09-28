@@ -30,3 +30,6 @@ r_dir_file(devicesettings_app, sysfs_thermal)
 
 # Allow access to the alioth display controls through vendor policy.
 typeattribute devicesettings_app devicesettings_display_controls;
+
+# Allow XiaomiParts to set VPP properties
+set_prop(devicesettings_app, vpp_prop)

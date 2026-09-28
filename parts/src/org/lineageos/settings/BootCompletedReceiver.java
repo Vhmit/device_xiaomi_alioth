@@ -25,6 +25,7 @@ import android.util.Log;
 import org.lineageos.settings.display.DisplayUtils;
 import org.lineageos.settings.doze.PickupDozeService;
 import org.lineageos.settings.thermal.ThermalUtils;
+import org.lineageos.settings.vpp.VppUtils;
 
 public class BootCompletedReceiver extends BroadcastReceiver {
 
@@ -37,5 +38,6 @@ public class BootCompletedReceiver extends BroadcastReceiver {
         context.startService(new Intent(context, PickupDozeService.class));
         ThermalUtils.startService(context);
         DisplayUtils.restore(context);
+        VppUtils.startService(context);
     }
 }
