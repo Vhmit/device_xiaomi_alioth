@@ -184,6 +184,16 @@
                 android:resource="@string/display_settings_summary" />
         </activity>
 
+        <activity
+            android:name=".vpp.VppSettingsActivity"
+            android:label="@string/screen_enhance_engine_title"
+            android:exported="false"
+            android:theme="@style/Theme.SubSettingsBase" />
+
+        <service
+            android:name=".vpp.VppService"
+            android:exported="false" />
+
         <service
             android:name=".display.HBMTileService"
             android:exported="true"

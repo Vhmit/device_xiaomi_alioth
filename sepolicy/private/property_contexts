@@ -9,3 +9,8 @@ ro.product.mod_device                                                           
 
 # Vendor init
 ro.product.marketname                                                                               u:object_r:build_prop:s0
+
+# VPP
+debug.media.vpp.enable                                                                             u:object_r:vpp_prop:s0 exact bool
+debug.media.video.frc                                                                              u:object_r:vpp_prop:s0 exact bool
+debug.media.video.vpp                                                                              u:object_r:vpp_prop:s0 exact bool
