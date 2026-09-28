@@ -43,7 +43,7 @@
 
     <!-- Display controls -->
     <string name="display_settings_title">Display controls</string>
-    <string name="display_settings_summary">Anti-flicker mode and high brightness mode</string>
+    <string name="display_settings_summary">Anti-flicker mode, high brightness mode, and video enhancement</string>
     <string name="dc_dimming_enable_title">Anti-flicker mode (DC dimming)</string>
     <string name="dc_dimming_enable_summary">Reduces screen flicker at low brightness. Colors may become less accurate.</string>
     <string name="dc_dimming_enable_summary_not_supported">The current kernel does not support DC dimming.</string>
@@ -56,4 +56,22 @@
     <string name="clear_speaker_summary">Play a 30-second speaker-cleaning tone</string>
     <string name="clear_speaker_description">Play the cleaning tone with the speaker facing down. For stubborn dust, repeat it a few times while gently moving the phone.\n\nDisconnect headphones before starting.</string>
 
+
+    <!-- Qualcomm Video Post-Processing (VPP) -->
+    <string name="screen_enhance_engine_title">Video Post-Processing Engine (VPP)</string>
+    <string name="screen_enhance_engine_summary">Video quality enhancement and motion compensation</string>
+    <string name="screen_enhance_engine_features_category">Engine Features</string>
+    <string name="screen_enhance_engine_omx_hint">Notice: This feature relies on the hardware VPP engine and only takes effect when the video player uses the OMX decoder.</string>
+    <string name="screen_enhance_engine_s2h_title">Video picture quality enhancement</string>
+    <string name="screen_enhance_engine_s2h_summary">SDR to HDR smart video picture quality enhancement, making pictures more vivid.</string>
+    <string name="screen_enhance_engine_memc_title">Dynamic picture compensation</string>
+    <string name="screen_enhance_engine_memc_summary">Real-time motion estimation motion compensation (MEMC) for low frame rate videos to make video playback smoother.\nTurning on this feature will consume slightly more power.</string>
+    <string name="vpp_apps_category_title">Application Settings</string>
+    <string name="vpp_select_apps_title">Manage Video Apps</string>
+    <string name="vpp_select_apps_summary_none">No apps selected</string>
+    <plurals name="vpp_select_apps_summary_count">
+        <item quantity="one">%d app selected</item>
+        <item quantity="other">%d apps selected</item>
+    </plurals>
+    <string name="vpp_select_apps_dialog_title">Select Video Apps</string>
 </resources>

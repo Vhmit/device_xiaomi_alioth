@@ -43,7 +43,7 @@
 
     <!-- Display controls -->
     <string name="display_settings_title">Controles da tela</string>
-    <string name="display_settings_summary">Modo anticintilação e modo de alto brilho</string>
+    <string name="display_settings_summary">Modo anticintilação, modo de alto brilho e aprimoramento de vídeo</string>
     <string name="dc_dimming_enable_title">Modo anticintilação (DC Dimming)</string>
     <string name="dc_dimming_enable_summary">Reduz a cintilação da tela em níveis baixos de brilho. As cores podem ficar menos precisas.</string>
     <string name="dc_dimming_enable_summary_not_supported">O kernel atual não oferece suporte ao DC Dimming.</string>
@@ -55,4 +55,22 @@
     <string name="clear_speaker_title">Limpar alto-falante</string>
     <string name="clear_speaker_summary">Reproduzir um tom de limpeza por 30 segundos</string>
     <string name="clear_speaker_description">Reproduza o tom de limpeza com o alto-falante voltado para baixo. Se a poeira persistir, repita algumas vezes enquanto move o celular suavemente.\n\nDesconecte os fones de ouvido antes de começar.</string>
+
+    <!-- AI Master Picture Engine -->
+    <string name="screen_enhance_engine_title">Aprimoramento de vídeo (VPP)</string>
+    <string name="screen_enhance_engine_summary">Melhora a qualidade da imagem e a fluidez dos vídeos</string>
+    <string name="screen_enhance_engine_features_category">Recursos de vídeo</string>
+    <string name="screen_enhance_engine_omx_hint">Este recurso usa o processamento de vídeo do dispositivo e só funciona quando o player usa o decodificador OMX.</string>
+    <string name="screen_enhance_engine_s2h_title">Conversão de SDR para HDR</string>
+    <string name="screen_enhance_engine_s2h_summary">Converte vídeos SDR para HDR para deixar as imagens mais vívidas.</string>
+    <string name="screen_enhance_engine_memc_title">Compensação de movimento (MEMC)</string>
+    <string name="screen_enhance_engine_memc_summary">Estima e compensa o movimento em tempo real para deixar mais fluida a reprodução de vídeos com baixa taxa de quadros.\nAtivar este recurso aumenta um pouco o consumo de energia.</string>
+    <string name="vpp_apps_category_title">Configurações de apps</string>
+    <string name="vpp_select_apps_title">Gerenciar apps de vídeo</string>
+    <string name="vpp_select_apps_summary_none">Nenhum app selecionado</string>
+    <plurals name="vpp_select_apps_summary_count">
+        <item quantity="one">%d app selecionado</item>
+        <item quantity="other">%d apps selecionados</item>
+    </plurals>
+    <string name="vpp_select_apps_dialog_title">Selecionar apps de vídeo</string>
 </resources>
