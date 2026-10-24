@@ -4,7 +4,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+from camera_sat_fixup import fixup_sat_buffers
+from camera_session_fixup import fixup_camera_session_streams
 from mius_poll_fixup import fixup_mius_poll_timeout
+
 from extract_utils.fixups_blob import (
     blob_fixup,
     blob_fixups_user_type,
@@ -43,6 +46,10 @@ blob_fixups: blob_fixups_user_type = {
         .add_needed('libcrypto_shim.so'),
     'vendor/lib64/sensors.mius.proximity.so': blob_fixup()
         .call(fixup_mius_poll_timeout, need_tmp_dir=False),
+    'vendor/lib64/hw/camera.qcom.so': blob_fixup()
+        .call(fixup_camera_session_streams, need_tmp_dir=False),
+    'vendor/lib64/hw/com.qti.chi.override.so': blob_fixup()
+        .call(fixup_sat_buffers, need_tmp_dir=False),
     'vendor/etc/init/init.batterysecret.rc': blob_fixup()
         .regex_replace('.*seclabel u:r:batterysecret:s0\n', ''),
     'vendor/etc/libnfc-nci.conf': blob_fixup()

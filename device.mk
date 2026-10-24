@@ -253,8 +253,8 @@ PRODUCT_PACKAGES += \
 include device/xiaomi/camera/miuicamera.mk
 
 # Miui Camera STLicense
-PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/configs/camera/st_license.lic:$(TARGET_COPY_OUT_VENDOR)/etc/camera/st_license.lic
+PRODUCT_PACKAGES += \
+    alioth_camera_st_license
 
 # Overlays
 PRODUCT_PACKAGES += \
