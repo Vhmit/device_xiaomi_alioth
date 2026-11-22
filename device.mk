@@ -259,10 +259,8 @@ PRODUCT_COPY_FILES += \
 # Overlays
 PRODUCT_PACKAGES += \
     AmbientDisplayOverlayDevice \
-    ApertureOverlayDevice \
     CarrierConfigOverlayDevice \
     FrameworkResOverlayDevice \
-    LineageDialerOverlayDevice \
     LineageSDKOverlayDevice \
     LineageSettingsOverlayDevice \
     LineageSystemUIOverlayDevice \
@@ -345,6 +343,16 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.sensor.proximity.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.proximity.xml \
     frameworks/native/data/etc/android.hardware.sensor.stepcounter.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepcounter.xml \
     frameworks/native/data/etc/android.hardware.sensor.stepdetector.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.stepdetector.xml
+
+# This product includes MiuiCamera, which replaces Aperture.
+# Keep the Lineage Dialer overlay only for the non-GMS communications suite.
+# WITH_GMS_COMMS_SUITE and the WITH_GMS ?= true default are assigned only
+# after this file is evaluated. Every GMS preset ships GoogleDialer, so add
+# the overlay only when WITH_GMS is explicitly set to a non-true value.
+ifneq ($(filter-out true,$(WITH_GMS)),)
+PRODUCT_PACKAGES += \
+    LineageDialerOverlayDevice
+endif
 
 # Shipping API level
 PRODUCT_SHIPPING_API_LEVEL := 30
