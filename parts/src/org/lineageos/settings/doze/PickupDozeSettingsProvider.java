@@ -34,6 +34,7 @@ public class PickupDozeSettingsProvider extends EntriesProvider {
         @Override
         protected MetaData getMetaData() {
             return new MetaData("com.android.settings.category.ia.display")
+                    .setOrder(-2)
                     .setTitle(R.string.pickup_doze_title)
                     .setSummary(R.string.pickup_doze_summary);
         }

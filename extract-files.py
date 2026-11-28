@@ -26,7 +26,6 @@ blob_fixups: blob_fixups_user_type = {
         .regex_replace('.*seclabel u:r:mi_thermald:s0\n', ''),
     'vendor/etc/seccomp_policy/atfwd@2.0.policy': blob_fixup()
         .add_line_if_missing('gettid: 1'),
-    # The kernel exposes the thermal HBM guard on the primary DSI device.
     'vendor/etc/thermald-devices.conf': blob_fixup()
         .regex_replace('/sys/class/drm/card0-DSI-1/thermal_hbm_disabled',
                        '/sys/devices/platform/soc/soc:qcom,dsi-display-primary/thermal_hbm_disabled'),

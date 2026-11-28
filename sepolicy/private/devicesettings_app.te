@@ -27,3 +27,6 @@ typeattribute devicesettings_app devicesettings_gamebar;
 allow devicesettings_app proc_stat:file r_file_perms;
 r_dir_file(devicesettings_app, sysfs_devices_system_cpu)
 r_dir_file(devicesettings_app, sysfs_thermal)
+
+# Allow access to the alioth display controls through vendor policy.
+typeattribute devicesettings_app devicesettings_display_controls;
