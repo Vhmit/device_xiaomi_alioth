@@ -40,4 +40,15 @@
     <string name="thermal_search_hint">Pesquisar apps</string>
     <string name="thermal_search_hint_short">Pesquisar\u2026</string>
     <string name="thermal_profile_footer">O perfil selecionado é aplicado automaticamente enquanto o app está em uso.</string>
+
+    <!-- Display controls -->
+    <string name="display_settings_title">Controles da tela</string>
+    <string name="display_settings_summary">Modo anticintilação e modo de alto brilho</string>
+    <string name="dc_dimming_enable_title">Modo anticintilação (DC Dimming)</string>
+    <string name="dc_dimming_enable_summary">Reduz a cintilação da tela em níveis baixos de brilho. As cores podem ficar menos precisas.</string>
+    <string name="dc_dimming_enable_summary_not_supported">O kernel atual não oferece suporte ao DC Dimming.</string>
+    <string name="hbm_mode_title">Modo de alto brilho (HBM)</string>
+    <string name="hbm_mode_summary">Aumenta o brilho da tela para melhorar a visibilidade sob luz solar direta. Consome mais energia.</string>
+    <string name="hbm_enable_summary_not_supported">O kernel atual não oferece suporte ao modo de alto brilho.</string>
+    <string name="display_apply_failed">Não foi possível aplicar esta configuração de tela.</string>
 </resources>

@@ -16,72 +16,52 @@
 
 package org.lineageos.settings.display;
 
-import android.content.Context;
 import android.os.Bundle;
-import androidx.preference.Preference;
-import androidx.preference.Preference.OnPreferenceChangeListener;
-import androidx.preference.PreferenceFragment;
+import android.widget.Toast;
+
 import androidx.preference.SwitchPreferenceCompat;
-import android.provider.Settings;
+
+import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.lineageos.settings.R;
-import org.lineageos.settings.display.DisplayNodes;
-import org.lineageos.settings.utils.FileUtils;
 
-public class DisplaySettingsFragment extends PreferenceFragment implements
-        OnPreferenceChangeListener {
-
-    private SwitchPreferenceCompat mDcDimmingPreference;
-    private String DC_DIMMING_ENABLE_KEY;
-    private String DC_DIMMING_NODE;
-    private SwitchPreferenceCompat mHBMPreference;
-    private String HBM_ENABLE_KEY;
-    private String HBM_NODE;
-    private String BACKLIGHT_NODE;
-
+public class DisplaySettingsFragment extends SettingsBasePreferenceFragment {
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        DC_DIMMING_ENABLE_KEY = DisplayNodes.getDcDimmingEnableKey();
-        DC_DIMMING_NODE = DisplayNodes.getDcDimmingNode();
-        HBM_ENABLE_KEY = DisplayNodes.getHbmEnableKey();
-        HBM_NODE = DisplayNodes.getHbmNode();
-        BACKLIGHT_NODE = DisplayNodes.getBacklight();
-
-        addPreferencesFromResource(R.xml.display_settings);
-        mDcDimmingPreference = (SwitchPreferenceCompat) findPreference(DC_DIMMING_ENABLE_KEY);
-        if (FileUtils.fileExists(DC_DIMMING_NODE)) {
-            mDcDimmingPreference.setEnabled(true);
-            mDcDimmingPreference.setOnPreferenceChangeListener(this);
-        } else {
-            mDcDimmingPreference.setSummary(R.string.dc_dimming_enable_summary_not_supported);
-            mDcDimmingPreference.setEnabled(false);
-        }
-        mHBMPreference = (SwitchPreferenceCompat) findPreference(HBM_ENABLE_KEY);
-        if (FileUtils.fileExists(HBM_NODE)) {
-            mHBMPreference.setEnabled(true);
-            mHBMPreference.setOnPreferenceChangeListener(this);
-        } else {
-            mHBMPreference.setSummary(R.string.hbm_enable_summary_not_supported);
-            mHBMPreference.setEnabled(false);
-        }
+        setPreferencesFromResource(R.xml.display_settings, rootKey);
+        bindPreference(DisplayUtils.DC_DIMMING_KEY, false);
+        bindPreference(DisplayUtils.HBM_KEY, true);
     }
 
     @Override
-    public boolean onPreferenceChange(Preference preference, Object newValue) {
-        if (DC_DIMMING_ENABLE_KEY.equals(preference.getKey())) {
-            FileUtils.writeLine(DC_DIMMING_NODE, (Boolean) newValue ? "1":"0");
-        }
-        if (HBM_ENABLE_KEY.equals(preference.getKey())) {
-            boolean enabled = (Boolean) newValue;
-            FileUtils.writeLine(HBM_NODE, (Boolean) newValue ? "1" : "0");
+    public void onResume() {
+        super.onResume();
+        refreshPreference(findPreference(DisplayUtils.DC_DIMMING_KEY), false);
+        refreshPreference(findPreference(DisplayUtils.HBM_KEY), true);
+    }
 
-            if (enabled) {
-                // Set the backlight to its maximum value
-                FileUtils.writeLine(BACKLIGHT_NODE, "2047");
-                // Update the system's screen brightness to maximum
-                Settings.System.putInt(getContext().getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 255);
+    private void bindPreference(String key, boolean hbm) {
+        SwitchPreferenceCompat preference = findPreference(key);
+        preference.setOnPreferenceChangeListener((pref, value) -> {
+            if (!DisplayUtils.setEnabled(requireContext(), hbm, (Boolean) value)) {
+                Toast.makeText(requireContext(), R.string.display_apply_failed,
+                        Toast.LENGTH_SHORT).show();
             }
+            refreshPreference(preference, hbm);
+            return false;
+        });
+    }
+
+    private void refreshPreference(SwitchPreferenceCompat preference, boolean hbm) {
+        boolean supported = DisplayUtils.isSupported(hbm);
+        preference.setEnabled(supported);
+        preference.setChecked(supported && DisplayUtils.isEnabled(hbm));
+        if (hbm) {
+            preference.setSummary(supported ? R.string.hbm_mode_summary
+                    : R.string.hbm_enable_summary_not_supported);
+        } else {
+            preference.setSummary(supported ? R.string.dc_dimming_enable_summary
+                    : R.string.dc_dimming_enable_summary_not_supported);
         }
-        return true;
     }
 }

@@ -17,57 +17,39 @@
 */
 package org.lineageos.settings.display;
 
-import android.annotation.TargetApi;
-import android.content.Intent;
-import android.content.SharedPreferences;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
-import androidx.preference.PreferenceManager;
-import android.provider.Settings;
+import android.widget.Toast;
 
-import org.lineageos.settings.display.DisplayNodes;
-import org.lineageos.settings.utils.FileUtils;
+import org.lineageos.settings.R;
 
 public class HBMTileService extends TileService {
-
-    private String HBM_ENABLE_KEY;
-    private String HBM_NODE;
-    private String BACKLIGHT_NODE;
-
-    private void updateUI(boolean enabled) {
-        final Tile tile = getQsTile();
-        tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
-        tile.updateTile();
-    }
-
     @Override
     public void onStartListening() {
         super.onStartListening();
-        HBM_ENABLE_KEY = DisplayNodes.getHbmEnableKey();
-        HBM_NODE = DisplayNodes.getHbmNode();
-        BACKLIGHT_NODE = DisplayNodes.getBacklight();
-        SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(this);
-        updateUI(sharedPrefs.getBoolean(HBM_ENABLE_KEY, false));
-    }
-
-    @Override
-    public void onStopListening() {
-        super.onStopListening();
+        updateTile();
     }
 
     @Override
     public void onClick() {
         super.onClick();
-        SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(this);
-        final boolean enabled = !(sharedPrefs.getBoolean(HBM_ENABLE_KEY, false));
-        FileUtils.writeLine(HBM_NODE, enabled ? "1" : "0");
-        sharedPrefs.edit().putBoolean(HBM_ENABLE_KEY, enabled).commit();
-        if (enabled) {
-            // Set the backlight to its maximum value
-            FileUtils.writeLine(BACKLIGHT_NODE, "2047");
-            // Update the system's screen brightness to maximum
-            Settings.System.putInt(this.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 255);
+        if (DisplayUtils.isSupported(true)
+                && !DisplayUtils.setEnabled(this, true, !DisplayUtils.isEnabled(true))) {
+            Toast.makeText(this, R.string.display_apply_failed, Toast.LENGTH_SHORT).show();
         }
-        updateUI(enabled);
+        updateTile();
+    }
+
+    private void updateTile() {
+        Tile tile = getQsTile();
+        if (tile == null) {
+            return;
+        }
+        if (!DisplayUtils.isSupported(true)) {
+            tile.setState(Tile.STATE_UNAVAILABLE);
+        } else {
+            tile.setState(DisplayUtils.isEnabled(true) ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+        }
+        tile.updateTile();
     }
 }
