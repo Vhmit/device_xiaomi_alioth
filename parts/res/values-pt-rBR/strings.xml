@@ -51,4 +51,8 @@
     <string name="hbm_mode_summary">Aumenta o brilho da tela para melhorar a visibilidade sob luz solar direta. Consome mais energia.</string>
     <string name="hbm_enable_summary_not_supported">O kernel atual não oferece suporte ao modo de alto brilho.</string>
     <string name="display_apply_failed">Não foi possível aplicar esta configuração de tela.</string>
+
+    <string name="clear_speaker_title">Limpar alto-falante</string>
+    <string name="clear_speaker_summary">Reproduzir um tom de limpeza por 30 segundos</string>
+    <string name="clear_speaker_description">Reproduza o tom de limpeza com o alto-falante voltado para baixo. Se a poeira persistir, repita algumas vezes enquanto move o celular suavemente.\n\nDesconecte os fones de ouvido antes de começar.</string>
 </resources>
