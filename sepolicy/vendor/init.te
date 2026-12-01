@@ -1,3 +1,6 @@
 allow init same_process_hal_file:file execute;
 
+# Bind-mount the app-readable copy of the CDSP FastRPC shell.
+allow init adsprpcd_file:file mounton;
+
 set_prop(init, vendor_fingerprint_prop)

@@ -4,6 +4,10 @@ genfscon sysfs /devices/platform/soc/a8c000.i2c/i2c-2/2-005a/f0_value           
 # DSP
 genfscon sysfs /kernel/boot_cdsp/boot                                                               u:object_r:sysfs_msm_boot:s0
 
+# VM writeback limits
+genfscon proc /sys/vm/dirty_background_bytes                                                        u:object_r:proc_dirty:s0
+genfscon proc /sys/vm/dirty_bytes                                                                   u:object_r:proc_dirty:s0
+
 # Display
 genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/idle_state                               u:object_r:vendor_sysfs_graphics:s0
 

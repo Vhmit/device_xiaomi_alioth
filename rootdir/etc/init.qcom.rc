@@ -484,6 +484,7 @@ service qcom-post-boot /vendor/bin/init.qcom.post_boot.sh
     oneshot
 
 on property:sys.boot_completed=1
+    write /proc/sys/vm/page-cluster 0
     start qcom-post-boot
 
 on property:ro.vendor.ril.mbn_copy_completed=1
@@ -553,6 +554,7 @@ service vendor.msm_irqbalance /vendor/bin/msm_irqbalance -f /system/vendor/etc/m
     disabled
 
 on charger
+    write /proc/sys/vm/page-cluster 0
     start qcom-post-boot
     wait /dev/block/bootdevice/by-name/system
     mount ext4 /dev/block/bootdevice/by-name/system / ro barrier=1
