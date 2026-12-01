@@ -13,5 +13,8 @@ allow vendor_init block_device:lnk_file setattr;
 
 set_prop(vendor_init, vendor_fingerprint_prop)
 
+# Initialize the FPC and Goodix directories on persist.
+allow vendor_init vendor_persist_fingerprint_file:dir { create getattr setattr };
+
 # schedtune
 allow vendor_init device:file { create read write };
