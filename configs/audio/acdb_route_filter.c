@@ -117,6 +117,12 @@ typedef struct {
 static pthread_mutex_t dapLock = PTHREAD_MUTEX_INITIALIZER;
 static DapQueue legacyDap;
 static DapQueue deepBufferDap;
+static DapWrite fastDapParameters;
+static DapWrite fastDapEnable;
+
+// The packed DAP payload begins each record with the module, instance,
+// parameter ID, and byte count.
+enum { kDapHeaderWords = 4, kDapHeaderBytes = kDapHeaderWords * sizeof(uint32_t) };
 
 static bool isSpeakerDapUpdate(const Calibration* cal, const void* data, uint32_t size) {
     if (cal->persist != 0 || cal->acdbId != kSpeakerAcdbId || cal->sampleRate != 48000 ||
@@ -134,7 +140,7 @@ static bool isSpeakerDapUpdate(const Calibration* cal, const void* data, uint32_
     // doCommit sends a batch of instance-aware ADM parameter records.
     const uint8_t* bytes = data;
     for (uint32_t offset = 0; offset < size;) {
-        uint32_t header[4];
+        uint32_t header[kDapHeaderWords];
         if (size - offset < sizeof(header)) {
             return false;
         }
@@ -210,6 +216,56 @@ static void flushDap(DapQueue* queue, const RtacSnapshot* snapshot) {
     }
 }
 
+static bool cacheFastDapParameters(const Calibration* cal, const void* data, uint32_t size) {
+    // Retain the latest value for each parameter because Dolby can commit a
+    // partial batch. Commit the merged state only if the whole batch fits.
+    DapWrite merged = fastDapParameters;
+    const uint8_t* incoming = data;
+    uint8_t* cached = (uint8_t*)merged.data;
+    for (uint32_t offset = 0; offset < size;) {
+        uint32_t header[kDapHeaderWords];
+        memcpy(header, incoming + offset, sizeof(header));
+        const uint32_t length = kDapHeaderBytes + header[3];
+        for (uint32_t i = 0; i < merged.size;) {
+            const uint32_t* record = &merged.data[i / sizeof(uint32_t)];
+            const uint32_t oldLength = kDapHeaderBytes + record[3];
+            if (record[2] == header[2]) {
+                merged.size -= oldLength;
+                memmove(cached + i, cached + i + oldLength, merged.size - i);
+                break;
+            }
+            i += oldLength;
+        }
+        if (length > kMaxDapPayload - merged.size) {
+            return false;
+        }
+        memcpy(cached + merged.size, incoming + offset, length);
+        merged.size += length;
+        offset += length;
+    }
+    merged.config = *cal;
+    fastDapParameters = merged;
+    return true;
+}
+
+static void cacheFastDap(const Calibration* cal, const void* data, uint32_t size) {
+    if (cal->parameter == kDapEnable) {
+        fastDapEnable.config = *cal;
+        fastDapEnable.size = size;
+        memcpy(fastDapEnable.data, data, size);
+    } else if (!cacheFastDapParameters(cal, data, size)) {
+        // Avoid replaying stale parameter values if a future update exceeds
+        // the stock batch capacity. Current writes still reach active routes.
+        fastDapParameters.size = 0;
+    }
+}
+
+static void replayFastDap(const RtacSnapshot* snapshot, DapWrite* write) {
+    if (write->size != 0 && hasMatchingRoute(snapshot, &write->config)) {
+        setStockCalibration(&write->config, write->data, write->size);
+    }
+}
+
 int acdb_loader_set_audio_cal_v2(void* config, void* data, uint32_t size) {
     pthread_once(&resolveOnce, resolveStockSetCalibration);
     if (!setStockCalibration) {
@@ -230,6 +286,13 @@ int acdb_loader_set_audio_cal_v2(void* config, void* data, uint32_t size) {
     // be replayed after a newer one.
     pthread_mutex_lock(&dapLock);
     DapQueue* queue = cal->appType == kDeepBuffer ? &deepBufferDap : &legacyDap;
+    const bool fastDapUpdate = dapUpdate && cal->appType == kDeepBuffer;
+    Calibration fast = *cal;
+    if (fastDapUpdate) {
+        // The Dolby driver sends its current speaker state to the deep-buffer profile.
+        fast.appType = kLowLatency;
+        cacheFastDap(&fast, data, size);
+    }
     RtacSnapshot snapshot = {0};
     if (!readRtacSnapshot(&snapshot)) {
         const int status = setStockCalibration(config, data, size);
@@ -248,6 +311,9 @@ int acdb_loader_set_audio_cal_v2(void* config, void* data, uint32_t size) {
     const bool active = hasMatchingRoute(&snapshot, cal);
     int status = 0;
     if (dapUpdate) {
+        if (fastDapUpdate && hasMatchingRoute(&snapshot, &fast)) {
+            setStockCalibration(&fast, data, size);
+        }
         if ((active && queue->count == 0) || !enqueueDap(queue, cal, data, size)) {
             status = setStockCalibration(config, data, size);
             if (status == -100 && active && enqueueDap(queue, cal, data, size)) {
@@ -256,8 +322,16 @@ int acdb_loader_set_audio_cal_v2(void* config, void* data, uint32_t size) {
                 queue->count = 0;
             }
         }
-    } else if (active) {
-        status = setStockCalibration(config, data, size);
+    } else {
+        if (cal->topology == kSpeakerTopology) {
+            // The first speaker channel update follows PCM setup. Reapply
+            // the latest DAP state when a new low-latency route can receive it.
+            replayFastDap(&snapshot, &fastDapParameters);
+            replayFastDap(&snapshot, &fastDapEnable);
+        }
+        if (active) {
+            status = setStockCalibration(config, data, size);
+        }
     }
     pthread_mutex_unlock(&dapLock);
     return status;
