@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -54,6 +55,7 @@ _Static_assert(sizeof(RtacSnapshot) == 748, "Unexpected ABI layout");
 
 static const uint32_t kSpeaker = 2;
 static const uint32_t kSpeakerAcdbId = 10011;
+static const uint32_t kLegacyDap = 69936;
 static const uint32_t kLowLatency = 69937;
 static const uint32_t kDeepBuffer = 69940;
 static const uint32_t kSpeakerTopology = 0x1000a100;
@@ -74,26 +76,98 @@ static bool isSpeakerChannelUpdate(const Calibration* cal) {
             (cal->parameter == 0x1000a114 && cal->appType == kLowLatency));
 }
 
-static bool isInactive(const Calibration* cal) {
+static bool readRtacSnapshot(RtacSnapshot* snapshot) {
     const int fd = open("/dev/msm_rtac", O_RDONLY | O_CLOEXEC);
     if (fd < 0) {
         return false;
     }
-    RtacSnapshot snapshot = {0};
-    const int size = ioctl(fd, kGetAdmInfo, &snapshot);
+    const int size = ioctl(fd, kGetAdmInfo, snapshot);
     close(fd);
 
     // Leave the stock loader in charge if the kernel query fails or the ABI differs.
-    if (size != (int)sizeof(snapshot) || snapshot.count > 6) {
-        return false;
-    }
-    for (uint32_t i = 0; i < snapshot.count; ++i) {
-        const RtacRoute* route = &snapshot.routes[i];
+    return size == (int)sizeof(*snapshot) && snapshot->count <= 6;
+}
+
+static bool hasMatchingRoute(const RtacSnapshot* snapshot, const Calibration* cal) {
+    for (uint32_t i = 0; i < snapshot->count; ++i) {
+        const RtacRoute* route = &snapshot->routes[i];
         if (route->acdbId == cal->acdbId && route->topology == cal->topology &&
             route->appType == cal->appType) {
-            return false;
+            return true;
         }
     }
+    return false;
+}
+
+enum { kMaxDapPayload = 4096, kMaxPendingDap = 16 };
+static const uint32_t kDapModule = 0x100108db;
+static const uint32_t kDapEnable = 0x10904;
+
+typedef struct {
+    Calibration config;
+    uint32_t size;
+    uint32_t data[kMaxDapPayload / sizeof(uint32_t)];
+} DapWrite;
+
+typedef struct {
+    unsigned count;
+    DapWrite writes[kMaxPendingDap];
+} DapQueue;
+
+static pthread_mutex_t dapLock = PTHREAD_MUTEX_INITIALIZER;
+static DapQueue legacyDap;
+static DapQueue deepBufferDap;
+
+static bool isSpeakerDapUpdate(const Calibration* cal, const void* data, uint32_t size) {
+    if (cal->persist != 0 || cal->acdbId != kSpeakerAcdbId || cal->sampleRate != 48000 ||
+        cal->type != 0 || cal->topology != kSpeakerTopology || cal->instance != 0 ||
+        (cal->appType != kLegacyDap && cal->appType != kDeepBuffer)) {
+        return false;
+    }
+    if (cal->module == kDapModule && cal->parameter == kDapEnable) {
+        return size == sizeof(uint32_t);
+    }
+    if (cal->module != 0 || cal->parameter != 0 || size == 0 || size > kMaxDapPayload) {
+        return false;
+    }
+
+    // doCommit sends a batch of instance-aware ADM parameter records.
+    const uint8_t* bytes = data;
+    for (uint32_t offset = 0; offset < size;) {
+        uint32_t header[4];
+        if (size - offset < sizeof(header)) {
+            return false;
+        }
+        memcpy(header, bytes + offset, sizeof(header));
+        const uint32_t payloadSize = header[3];
+        if (header[0] != kDapModule || header[1] != 0 || payloadSize == 0 ||
+            payloadSize % sizeof(uint32_t) != 0 || payloadSize > size - offset - sizeof(header)) {
+            return false;
+        }
+        offset += sizeof(header) + payloadSize;
+    }
+    return true;
+}
+
+static bool enqueueDap(DapQueue* queue, const Calibration* cal, const void* data, uint32_t size) {
+    // Collapse repeated writes to the same DAP enable state. Keep parameter batches ordered.
+    if (cal->parameter == kDapEnable) {
+        for (unsigned i = 0; i < queue->count; ++i) {
+            if (queue->writes[i].config.parameter == kDapEnable) {
+                --queue->count;
+                memmove(&queue->writes[i], &queue->writes[i + 1],
+                        (queue->count - i) * sizeof(DapWrite));
+                break;
+            }
+        }
+    }
+    if (queue->count == kMaxPendingDap) {
+        return false;
+    }
+    DapWrite* write = &queue->writes[queue->count++];
+    write->config = *cal;
+    write->size = size;
+    memcpy(write->data, data, size);
     return true;
 }
 
@@ -117,16 +191,74 @@ static void resolveStockSetCalibration(void) {
     }
 }
 
+static void flushDap(DapQueue* queue, const RtacSnapshot* snapshot) {
+    unsigned sent = 0;
+    for (; sent < queue->count; ++sent) {
+        DapWrite* write = &queue->writes[sent];
+        if (!hasMatchingRoute(snapshot, &write->config)) {
+            break;
+        }
+        const int status = setStockCalibration(&write->config, write->data, write->size);
+        if (status == -100) {
+            // The route disappeared after the snapshot. Retry on the next route setup.
+            break;
+        }
+    }
+    if (sent != 0) {
+        queue->count -= sent;
+        memmove(queue->writes, &queue->writes[sent], queue->count * sizeof(DapWrite));
+    }
+}
+
 int acdb_loader_set_audio_cal_v2(void* config, void* data, uint32_t size) {
     pthread_once(&resolveOnce, resolveStockSetCalibration);
     if (!setStockCalibration) {
         return -ENOSYS;
     }
-    if (config && data && size == sizeof(uint32_t)) {
-        const Calibration* cal = config;
-        if (isSpeakerChannelUpdate(cal) && isInactive(cal)) {
-            return 0;
-        }
+    if (!config || !data) {
+        return setStockCalibration(config, data, size);
     }
-    return setStockCalibration(config, data, size);
+
+    const Calibration* cal = config;
+    const bool channelUpdate = size == sizeof(uint32_t) && isSpeakerChannelUpdate(cal);
+    const bool dapUpdate = isSpeakerDapUpdate(cal, data, size);
+    if (!channelUpdate && !dapUpdate) {
+        return setStockCalibration(config, data, size);
+    }
+
+    // Serialize route snapshots with queue updates so an older state cannot
+    // be replayed after a newer one.
+    pthread_mutex_lock(&dapLock);
+    DapQueue* queue = cal->appType == kDeepBuffer ? &deepBufferDap : &legacyDap;
+    RtacSnapshot snapshot = {0};
+    if (!readRtacSnapshot(&snapshot)) {
+        const int status = setStockCalibration(config, data, size);
+        if (dapUpdate && status == 0) {
+            // A successful direct write supersedes the unverified backlog.
+            queue->count = 0;
+        }
+        pthread_mutex_unlock(&dapLock);
+        return status;
+    }
+
+    // The audio HAL sends channel updates after opening PCM, when the
+    // matching ADM route is visible in RTAC.
+    flushDap(&legacyDap, &snapshot);
+    flushDap(&deepBufferDap, &snapshot);
+    const bool active = hasMatchingRoute(&snapshot, cal);
+    int status = 0;
+    if (dapUpdate) {
+        if ((active && queue->count == 0) || !enqueueDap(queue, cal, data, size)) {
+            status = setStockCalibration(config, data, size);
+            if (status == -100 && active && enqueueDap(queue, cal, data, size)) {
+                status = 0;
+            } else if (status == 0) {
+                queue->count = 0;
+            }
+        }
+    } else if (active) {
+        status = setStockCalibration(config, data, size);
+    }
+    pthread_mutex_unlock(&dapLock);
+    return status;
 }
