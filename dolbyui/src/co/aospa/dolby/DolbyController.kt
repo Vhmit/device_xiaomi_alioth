@@ -7,7 +7,7 @@
 package co.aospa.dolby
 
 import android.content.Context
-import android.media.AudioDeviceCallback
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioManager.AudioPlaybackCallback
@@ -19,7 +19,8 @@ import co.aospa.dolby.DolbyConstants.Companion.dlog
 import co.aospa.dolby.DolbyConstants.DsParam
 
 internal class DolbyController private constructor(private val context: Context) {
-    private var dolbyEffect = DolbyAudioEffect(EFFECT_PRIORITY, audioSession = 0)
+    private var usingSoftwareEffect = false
+    private var dolbyEffect = createEffect(usingSoftwareEffect)
     private val audioManager = context.getSystemService(AudioManager::class.java)!!
     private val handler = Handler(context.mainLooper)
     private val stereoWideningSupported =
@@ -34,23 +35,12 @@ internal class DolbyController private constructor(private val context: Context)
                         it.playerState == AudioPlaybackConfiguration.PLAYER_STATE_STARTED
                     }
                 dlog(TAG, "onPlaybackConfigChanged: isPlaying=$isPlaying")
-                if (isPlaying) setCurrentProfile()
+                if (isPlaying) updateMediaRoute()
             }
         }
 
-    // Restore current profile on audio device change
-    private val audioDeviceCallback =
-        object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
-                dlog(TAG, "onAudioDevicesAdded")
-                setCurrentProfile()
-            }
-
-            override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
-                dlog(TAG, "onAudioDevicesRemoved")
-                setCurrentProfile()
-            }
-        }
+    private val mediaRouteListener =
+        AudioManager.OnDevicesForAttributesChangedListener { _, _ -> updateMediaRoute() }
 
     private var registerCallbacks = false
         set(value) {
@@ -59,17 +49,23 @@ internal class DolbyController private constructor(private val context: Context)
             dlog(TAG, "setRegisterCallbacks($value)")
             if (value) {
                 audioManager.registerAudioPlaybackCallback(playbackCallback, handler)
-                audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler)
+                audioManager.addOnDevicesForAttributesChangedListener(
+                    MEDIA_ATTRIBUTES,
+                    context.mainExecutor,
+                    mediaRouteListener,
+                )
             } else {
                 audioManager.unregisterAudioPlaybackCallback(playbackCallback)
-                audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+                audioManager.removeOnDevicesForAttributesChangedListener(mediaRouteListener)
             }
         }
 
     var dsOn: Boolean
-        get() = dolbyEffect.dsOn.also { dlog(TAG, "getDsOn: $it") }
+        get() = readEffect { dsOn }.also { dlog(TAG, "getDsOn: $it") }
+        @Synchronized
         set(value) {
             dlog(TAG, "setDsOn: $value")
+            selectEffectForMediaRoute()
             checkEffect()
             dolbyEffect.dsOn = value
             registerCallbacks = value
@@ -77,7 +73,8 @@ internal class DolbyController private constructor(private val context: Context)
         }
 
     var profile: Int
-        get() = dolbyEffect.profile.also { dlog(TAG, "getProfile: $it") }
+        get() = readEffect { profile }.also { dlog(TAG, "getProfile: $it") }
+        @Synchronized
         set(value) {
             dlog(TAG, "setProfile: $value")
             checkEffect()
@@ -88,12 +85,14 @@ internal class DolbyController private constructor(private val context: Context)
         dlog(TAG, "initialized")
     }
 
+    @Synchronized
     fun onBootCompleted() {
         dlog(TAG, "onBootCompleted")
 
         // Restore our main settings
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val enabled = prefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
+        selectEffectForMediaRoute()
         checkEffect()
         dolbyEffect.dsOn = enabled
 
@@ -150,11 +149,52 @@ internal class DolbyController private constructor(private val context: Context)
         )
     }
 
+    private fun createEffect(software: Boolean) =
+        DolbyAudioEffect(EFFECT_PRIORITY, audioSession = 0, software = software)
+
+    private fun selectEffectForMediaRoute(): Boolean {
+        // USB playback uses usbv2 and does not pass through the Qualcomm DSP.
+        val useSoftware =
+            audioManager.getDevicesForAttributes(MEDIA_ATTRIBUTES).any {
+                it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
+            }
+        if (useSoftware == usingSoftwareEffect) return false
+
+        val replacement = try {
+            createEffect(useSoftware)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not switch Dolby effect for the media route", e)
+            return false
+        }
+        if (!replacement.hasControl()) {
+            replacement.release()
+            return false
+        }
+        dolbyEffect.release()
+        dolbyEffect = replacement
+        usingSoftwareEffect = useSoftware
+        Log.i(TAG, if (useSoftware) "Using software DAP for USB media" else "Using hardware DAP")
+        return true
+    }
+
+    @Synchronized
+    private fun updateMediaRoute() {
+        if (!registerCallbacks) return
+        if (selectEffectForMediaRoute()) dolbyEffect.dsOn = true
+        setCurrentProfile()
+    }
+
+    // The route listener can replace the effect while the settings provider is reading it.
+    private inline fun <T> readEffect(read: DolbyAudioEffect.() -> T): T =
+        synchronized(this) { dolbyEffect.read() }
+
     private fun checkEffect() {
         if (!dolbyEffect.hasControl()) {
             Log.w(TAG, "lost control, recreating effect")
             dolbyEffect.release()
-            dolbyEffect = DolbyAudioEffect(EFFECT_PRIORITY, audioSession = 0)
+            dolbyEffect = createEffect(usingSoftwareEffect)
         }
     }
 
@@ -164,6 +204,7 @@ internal class DolbyController private constructor(private val context: Context)
         profile = prefs.getString(DolbyConstants.PREF_PROFILE, "0" /*dynamic*/)!!.toInt()
     }
 
+    @Synchronized
     fun setDsOnAndPersist(dsOn: Boolean) {
         this.dsOn = dsOn
         PreferenceManager.getDefaultSharedPreferences(context)
@@ -173,7 +214,7 @@ internal class DolbyController private constructor(private val context: Context)
     }
 
     fun getProfileName(): String? {
-        val profile = dolbyEffect.profile.toString()
+        val profile = this.profile.toString()
         val profiles = context.resources.getStringArray(R.array.dolby_profile_values)
         val profileIndex = profiles.indexOf(profile)
         dlog(TAG, "getProfileName: profile=$profile index=$profileIndex")
@@ -181,6 +222,7 @@ internal class DolbyController private constructor(private val context: Context)
         else context.resources.getStringArray(R.array.dolby_profile_entries)[profileIndex]
     }
 
+    @Synchronized
     fun resetProfileSpecificSettings() {
         dlog(TAG, "resetProfileSpecificSettings")
         checkEffect()
@@ -189,10 +231,11 @@ internal class DolbyController private constructor(private val context: Context)
     }
 
     fun getPreset(profile: Int = this.profile): String {
-        val gains = dolbyEffect.getDapParameter(DsParam.GEQ_BAND_GAINS, profile)
+        val gains = readEffect { getDapParameter(DsParam.GEQ_BAND_GAINS, profile) }
         return gains.joinToString(separator = ",").also { dlog(TAG, "getPreset: $it") }
     }
 
+    @Synchronized
     fun setPreset(value: String, profile: Int = this.profile) {
         dlog(TAG, "setPreset: $value")
         checkEffect()
@@ -211,10 +254,11 @@ internal class DolbyController private constructor(private val context: Context)
     }
 
     fun getHeadphoneVirtEnabled(profile: Int = this.profile) =
-        dolbyEffect.getDapParameterBool(DsParam.HEADPHONE_VIRTUALIZER, profile).also {
+        readEffect { getDapParameterBool(DsParam.HEADPHONE_VIRTUALIZER, profile) }.also {
             dlog(TAG, "getHeadphoneVirtEnabled: $it")
         }
 
+    @Synchronized
     fun setHeadphoneVirtEnabled(value: Boolean, profile: Int = this.profile) {
         dlog(TAG, "setHeadphoneVirtEnabled: $value")
         checkEffect()
@@ -222,10 +266,11 @@ internal class DolbyController private constructor(private val context: Context)
     }
 
     fun getSpeakerVirtEnabled(profile: Int = this.profile) =
-        dolbyEffect.getDapParameterBool(DsParam.SPEAKER_VIRTUALIZER, profile).also {
+        readEffect { getDapParameterBool(DsParam.SPEAKER_VIRTUALIZER, profile) }.also {
             dlog(TAG, "getSpeakerVirtEnabled: $it")
         }
 
+    @Synchronized
     fun setSpeakerVirtEnabled(value: Boolean, profile: Int = this.profile) {
         dlog(TAG, "setSpeakerVirtEnabled: $value")
         checkEffect()
@@ -233,10 +278,11 @@ internal class DolbyController private constructor(private val context: Context)
     }
 
     fun getBassEnhancerEnabled(profile: Int = this.profile) =
-        dolbyEffect.getDapParameterBool(DsParam.BASS_ENHANCER_ENABLE, profile).also {
+        readEffect { getDapParameterBool(DsParam.BASS_ENHANCER_ENABLE, profile) }.also {
             dlog(TAG, "getBassEnhancerEnabled: $it")
         }
 
+    @Synchronized
     fun setBassEnhancerEnabled(value: Boolean, profile: Int = this.profile) {
         dlog(TAG, "setBassEnhancerEnabled: $value")
         checkEffect()
@@ -244,10 +290,11 @@ internal class DolbyController private constructor(private val context: Context)
     }
 
     fun getVolumeLevelerEnabled(profile: Int = this.profile) =
-        dolbyEffect.getDapParameterBool(DsParam.VOLUME_LEVELER_ENABLE, profile).also {
+        readEffect { getDapParameterBool(DsParam.VOLUME_LEVELER_ENABLE, profile) }.also {
             dlog(TAG, "getVolumeLevelerEnabled: $it")
         }
 
+    @Synchronized
     fun setVolumeLevelerEnabled(value: Boolean, profile: Int = this.profile) {
         dlog(TAG, "setVolumeLevelerEnabled: $value")
         checkEffect()
@@ -258,7 +305,7 @@ internal class DolbyController private constructor(private val context: Context)
         if (!stereoWideningSupported) {
             0
         } else {
-            dolbyEffect.getDapParameterInt(DsParam.STEREO_WIDENING_AMOUNT, profile).also {
+            readEffect { getDapParameterInt(DsParam.STEREO_WIDENING_AMOUNT, profile) }.also {
                 dlog(TAG, "getStereoWideningAmount: $it")
             }
         }
@@ -279,6 +326,7 @@ internal class DolbyController private constructor(private val context: Context)
             .apply()
     }
 
+    @Synchronized
     private fun setStereoWideningAmount(value: Int, profile: Int) {
         if (!stereoWideningSupported) return
         dlog(TAG, "setStereoWideningAmount: $value")
@@ -286,16 +334,17 @@ internal class DolbyController private constructor(private val context: Context)
         dolbyEffect.setDapParameter(DsParam.STEREO_WIDENING_AMOUNT, value, profile)
     }
 
-    fun getDialogueEnhancerAmount(profile: Int = this.profile): Int {
-        val enabled = dolbyEffect.getDapParameterBool(DsParam.DIALOGUE_ENHANCER_ENABLE, profile)
+    fun getDialogueEnhancerAmount(profile: Int = this.profile): Int = readEffect {
+        val enabled = getDapParameterBool(DsParam.DIALOGUE_ENHANCER_ENABLE, profile)
         val amount =
             if (enabled) {
-                dolbyEffect.getDapParameterInt(DsParam.DIALOGUE_ENHANCER_AMOUNT, profile)
+                getDapParameterInt(DsParam.DIALOGUE_ENHANCER_AMOUNT, profile)
             } else 0
         dlog(TAG, "getDialogueEnhancerAmount: enabled=$enabled amount=$amount")
-        return amount
+        amount
     }
 
+    @Synchronized
     fun setDialogueEnhancerAmount(value: Int, profile: Int = this.profile) {
         dlog(TAG, "setDialogueEnhancerAmount: $value")
         checkEffect()
@@ -310,10 +359,11 @@ internal class DolbyController private constructor(private val context: Context)
     }
 
     fun getIeqPreset(profile: Int = this.profile) =
-        dolbyEffect.getDapParameterInt(DsParam.IEQ_PRESET, profile).also {
+        readEffect { getDapParameterInt(DsParam.IEQ_PRESET, profile) }.also {
             dlog(TAG, "getIeqPreset: $it")
         }
 
+    @Synchronized
     fun setIeqPreset(value: Int, profile: Int = this.profile) {
         dlog(TAG, "setIeqPreset: $value")
         checkEffect()
@@ -323,6 +373,8 @@ internal class DolbyController private constructor(private val context: Context)
     companion object {
         private const val TAG = "DolbyController"
         private const val EFFECT_PRIORITY = 100
+        private val MEDIA_ATTRIBUTES =
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
 
         @Volatile private var instance: DolbyController? = null
 
