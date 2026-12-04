@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: Apache-2.0
+
+cc_library_shared {
+    name: "libacdbalioth",
+    vendor: true,
+    compile_multilib: "32",
+    srcs: ["acdb_route_filter.c"],
+    shared_libs: [
+        "//vendor/xiaomi/alioth:libacdbloader",
+        "libdl",
+    ],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+}

@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+from audio_acdb_fixup import fixup_audio_acdb_loader
 from camera_sat_fixup import fixup_sat_buffers
 from camera_session_fixup import fixup_camera_session_streams
 from mius_poll_fixup import fixup_mius_poll_timeout
@@ -54,10 +55,10 @@ blob_fixups: blob_fixups_user_type = {
         .regex_replace('.*seclabel u:r:batterysecret:s0\n', ''),
     'vendor/etc/libnfc-nci.conf': blob_fixup()
         .add_line_if_missing('LEGACY_MIFARE_READER=1'),
-    (
-        'vendor/lib/hw/audio.primary.kona.so',
-        'vendor/lib/libaudioroute_ext.so',
-    ): blob_fixup()
+    'vendor/lib/hw/audio.primary.kona.so': blob_fixup()
+        .replace_needed('libaudioroute.so', 'libaudioroute-v34.so')
+        .call(fixup_audio_acdb_loader, need_tmp_dir=False),
+    'vendor/lib/libaudioroute_ext.so': blob_fixup()
         .replace_needed('libaudioroute.so', 'libaudioroute-v34.so'),
     'vendor/lib64/camera/components/com.mi.node.watermark.so': blob_fixup()
         .add_needed('libpiex_shim.so'),
