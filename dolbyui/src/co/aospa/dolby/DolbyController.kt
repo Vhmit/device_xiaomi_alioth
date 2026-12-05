@@ -21,6 +21,7 @@ import co.aospa.dolby.DolbyConstants.DsParam
 internal class DolbyController private constructor(private val context: Context) {
     private var usingSoftwareEffect = false
     private var dolbyEffect = createEffect(usingSoftwareEffect)
+    private var usbProcessing: UsbDolbyProcessing? = null
     private val audioManager = context.getSystemService(AudioManager::class.java)!!
     private val handler = Handler(context.mainLooper)
     private val stereoWideningSupported =
@@ -69,7 +70,7 @@ internal class DolbyController private constructor(private val context: Context)
             checkEffect()
             dolbyEffect.dsOn = value
             registerCallbacks = value
-            if (value) setCurrentProfile()
+            if (value) setCurrentProfile() else releaseUsbProcessing()
         }
 
     var profile: Int
@@ -79,6 +80,7 @@ internal class DolbyController private constructor(private val context: Context)
             dlog(TAG, "setProfile: $value")
             checkEffect()
             dolbyEffect.profile = value
+            updateUsbProcessing()
         }
 
     init {
@@ -152,14 +154,17 @@ internal class DolbyController private constructor(private val context: Context)
     private fun createEffect(software: Boolean) =
         DolbyAudioEffect(EFFECT_PRIORITY, audioSession = 0, software = software)
 
+    private fun isUsbMediaRoute(): Boolean =
+        audioManager.getDevicesForAttributes(MEDIA_ATTRIBUTES).any {
+            it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
+        }
+
     private fun selectEffectForMediaRoute(): Boolean {
         // USB playback uses usbv2 and does not pass through the Qualcomm DSP.
-        val useSoftware =
-            audioManager.getDevicesForAttributes(MEDIA_ATTRIBUTES).any {
-                it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_USB_ACCESSORY
-            }
+        val useSoftware = isUsbMediaRoute()
+        if (!useSoftware) releaseUsbProcessing()
         if (useSoftware == usingSoftwareEffect) return false
 
         val replacement = try {
@@ -184,6 +189,37 @@ internal class DolbyController private constructor(private val context: Context)
         if (!registerCallbacks) return
         if (selectEffectForMediaRoute()) dolbyEffect.dsOn = true
         setCurrentProfile()
+    }
+
+    private fun updateUsbProcessing() {
+        if (!usingSoftwareEffect || !isUsbMediaRoute()) {
+            releaseUsbProcessing()
+            return
+        }
+
+        // The software DAP accepts these settings on USB but can return unchanged audio.
+        try {
+            if (!dolbyEffect.dsOn) {
+                releaseUsbProcessing()
+                return
+            }
+            val profile = dolbyEffect.profile
+            val processing = usbProcessing ?: UsbDolbyProcessing().also { usbProcessing = it }
+            processing.applyProfile(
+                profile,
+                dolbyEffect.getDapParameterBool(DsParam.BASS_ENHANCER_ENABLE, profile),
+                dolbyEffect.getDapParameterBool(DsParam.VOLUME_LEVELER_ENABLE, profile),
+            )
+        } catch (e: RuntimeException) {
+            releaseUsbProcessing()
+            Log.w(TAG, "Could not apply USB audio profile", e)
+        }
+    }
+
+    private fun releaseUsbProcessing() {
+        val processing = usbProcessing ?: return
+        usbProcessing = null
+        processing.release()
     }
 
     // The route listener can replace the effect while the settings provider is reading it.
@@ -228,6 +264,7 @@ internal class DolbyController private constructor(private val context: Context)
         checkEffect()
         dolbyEffect.resetProfileSpecificSettings()
         context.deleteSharedPreferences("profile_$profile")
+        updateUsbProcessing()
     }
 
     fun getPreset(profile: Int = this.profile): String {
@@ -287,6 +324,7 @@ internal class DolbyController private constructor(private val context: Context)
         dlog(TAG, "setBassEnhancerEnabled: $value")
         checkEffect()
         dolbyEffect.setDapParameter(DsParam.BASS_ENHANCER_ENABLE, value, profile)
+        if (usingSoftwareEffect && profile == dolbyEffect.profile) updateUsbProcessing()
     }
 
     fun getVolumeLevelerEnabled(profile: Int = this.profile) =
@@ -299,6 +337,7 @@ internal class DolbyController private constructor(private val context: Context)
         dlog(TAG, "setVolumeLevelerEnabled: $value")
         checkEffect()
         dolbyEffect.setDapParameter(DsParam.VOLUME_LEVELER_ENABLE, value, profile)
+        if (usingSoftwareEffect && profile == dolbyEffect.profile) updateUsbProcessing()
     }
 
     fun getStereoWideningAmount(profile: Int = this.profile) =
