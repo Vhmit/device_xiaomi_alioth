@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
+on post-fs
+    # Migrate the legacy labels before vendor_init prepares the directories.
+    restorecon_recursive --force /mnt/vendor/persist/fpc /mnt/vendor/persist/goodix

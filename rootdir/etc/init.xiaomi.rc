@@ -40,7 +40,6 @@ on post-fs-data
     mkdir /data/vendor/fpdump 0770 system system
     mkdir /data/vendor/goodix 0770 system system
 
-    restorecon /mnt/vendor/persist/fpc /mnt/vendor/persist/goodix
     mkdir /mnt/vendor/persist/fpc 0770 system system
     mkdir /mnt/vendor/persist/goodix 0770 system system
 
