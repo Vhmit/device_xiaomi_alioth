@@ -2,6 +2,3 @@ type vendor_sysfs_display_controls, fs_type, sysfs_type;
 
 allow devicesettings_display_controls vendor_sysfs_graphics:dir search;
 allow devicesettings_display_controls vendor_sysfs_display_controls:file rw_file_perms;
-
-# The shared Qualcomm policy labels the primary panel HBM node.
-allow devicesettings_display_controls sysfs_livedisplay_tuneable:file rw_file_perms;
