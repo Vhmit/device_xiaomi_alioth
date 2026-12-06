@@ -10,8 +10,6 @@ persist.vendor.cne.feature=1
 
 # Dalvik
 dalvik.vm.dex2oat64.enabled=true
-dalvik.vm.systemservercompilerfilter=speed 
-dalvik.vm.systemuicompilerfilter=speed 
 
 # Disable Skia tracing by default
 debug.hwui.skia_tracing_enabled=false
