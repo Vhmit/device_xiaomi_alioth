@@ -28,7 +28,7 @@
     <bool name="config_vibrateOnIconAnimation">true</bool>
 
     <!-- Preferred max refresh rate at keyguard, if supported by the display. -->
-    <integer name="config_keyguardMaxRefreshRate">120</integer>
+    <integer name="config_keyguardMaxRefreshRate">60</integer>
 
     <!-- Whether to show a warning notification when device's skin temperature is high. -->
     <integer name="config_showTemperatureWarning">1</integer>
