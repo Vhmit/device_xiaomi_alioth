@@ -17,6 +17,43 @@
         </point>
     </screenBrightnessMap>
 
+    <!-- Keep the panel's 3-nit floor available at every ambient light level. -->
+    <evenDimmer enabled="true">
+        <transitionPoint>0.001734901</transitionPoint>
+        <brightnessMapping>
+            <brightnessPoint>
+                <nits>3.0</nits>
+                <backlight>0.001734901</backlight>
+                <brightness>0.001734901</brightness>
+            </brightnessPoint>
+            <brightnessPoint>
+                <nits>25.639023</nits>
+                <backlight>0.02442598925</backlight>
+                <brightness>0.02442598925</brightness>
+            </brightnessPoint>
+            <brightnessPoint>
+                <nits>500.0</nits>
+                <backlight>0.4998779</backlight>
+                <brightness>0.48735607</brightness>
+            </brightnessPoint>
+            <brightnessPoint>
+                <nits>900.0</nits>
+                <backlight>1.0</backlight>
+                <brightness>1.0</brightness>
+            </brightnessPoint>
+        </brightnessMapping>
+        <luxToMinimumNitsMap>
+            <point>
+                <value>0</value>
+                <nits>3.0</nits>
+            </point>
+            <point>
+                <value>10</value>
+                <nits>3.0</nits>
+            </point>
+        </luxToMinimumNitsMap>
+    </evenDimmer>
+
     <!-- Stock HBM threshold with standard Android time limits. -->
     <highBrightnessMode enabled="true">
         <transitionPoint>0.4998779</transitionPoint>
@@ -28,9 +65,18 @@
         </timing>
         <allowInLowPowerMode>true</allowInLowPowerMode>
         <minimumHdrPercentOfScreen>0</minimumHdrPercentOfScreen>
+        <!-- Keep low-brightness HDR at SDR luminance, then ramp up HDR headroom. -->
         <sdrHdrRatioMap>
             <point>
-                <sdrNits>2.0</sdrNits>
+                <sdrNits>3.0</sdrNits>
+                <hdrRatio>1.0</hdrRatio>
+            </point>
+            <point>
+                <sdrNits>60.0</sdrNits>
+                <hdrRatio>1.0</hdrRatio>
+            </point>
+            <point>
+                <sdrNits>100.0</sdrNits>
                 <hdrRatio>2.25</hdrRatio>
             </point>
             <point>
