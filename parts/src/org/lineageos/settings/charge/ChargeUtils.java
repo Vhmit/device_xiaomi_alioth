@@ -23,13 +23,14 @@ import android.content.SharedPreferences;
 import android.os.BatteryManager;
 import android.util.Log;
 import androidx.preference.PreferenceManager;
+import org.lineageos.settings.R;
 import org.lineageos.settings.utils.FileUtils;
 
 public class ChargeUtils {
 
     private static final String TAG = "ChargeUtils";
 
-    public static final String BYPASS_CHARGE_NODE = "/sys/class/power_supply/battery/input_suspend";
+    public static final String BYPASS_CHARGE_NODE = "/sys/class/power_supply/battery/battery_input_suspend";
     private static final String BATTERY_TEMP_NODE = "/sys/class/power_supply/battery/temp";
     private static final String BATTERY_CAPACITY_NODE = "/sys/class/power_supply/battery/capacity";
 
@@ -80,26 +81,30 @@ public class ChargeUtils {
 
     public SafetyCheckResult performSafetyChecks() {
         if (!isBypassChargeSupported()) {
-            return new SafetyCheckResult(false, "Bypass charging not supported on this device");
+            return new SafetyCheckResult(false, context.getString(R.string.charge_bypass_unavailable));
         }
 
         if (!isACChargerConnected()) {
-            return new SafetyCheckResult(false, "AC charger not connected");
+            return new SafetyCheckResult(false, context.getString(R.string.charge_bypass_ac_not_connected));
         }
 
         int batteryTemp = getBatteryTemperature();
+        if (batteryTemp == Integer.MIN_VALUE) {
+            return new SafetyCheckResult(false,
+                    context.getString(R.string.charge_bypass_temp_unavailable));
+        }
         if (batteryTemp >= MAX_BATTERY_TEMP) {
-            return new SafetyCheckResult(false, 
-                String.format("Battery temperature too high (%.1f°C)", batteryTemp / 10.0f));
+            return new SafetyCheckResult(false,
+                context.getString(R.string.charge_bypass_temp_too_high, batteryTemp / 10.0f));
         }
 
         int batteryLevel = getBatteryCapacity();
         if (batteryLevel < MIN_BATTERY_CAPACITY) {
-            return new SafetyCheckResult(false, 
-                String.format("Battery level too low (%d%%)", batteryLevel));
+            return new SafetyCheckResult(false,
+                context.getString(R.string.charge_bypass_level_too_low, batteryLevel));
         }
 
-        return new SafetyCheckResult(true, "All safety checks passed");
+        return new SafetyCheckResult(true, null);
     }
 
     private boolean isACChargerConnected() {
@@ -131,13 +136,13 @@ public class ChargeUtils {
         Intent batteryStatus = context.registerReceiver(null, filter);
 
         if (batteryStatus != null) {
-            int temp = batteryStatus.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
+            int temp = batteryStatus.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
             Log.d(TAG, "Battery temperature from BatteryManager: " + temp);
             return temp;
         }
 
         Log.w(TAG, "Unable to read battery temperature");
-        return 0;
+        return Integer.MIN_VALUE;
     }
 
     private int getBatteryCapacity() {

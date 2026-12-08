@@ -72,6 +72,9 @@ public class BypassChargeTileService extends TileService {
         }
 
         int currentState = tile.getState();
+        if (currentState == Tile.STATE_UNAVAILABLE) {
+            return;
+        }
         boolean newEnabled = currentState != Tile.STATE_ACTIVE;
 
         if (newEnabled) {
@@ -80,8 +83,8 @@ public class BypassChargeTileService extends TileService {
 
                 if (!safetyCheck.isSafe()) {
                     mainHandler.post(() -> {
-                        Toast.makeText(this, 
-                                getString(R.string.charge_bypass_safety_failed, 
+                        Toast.makeText(this,
+                                getString(R.string.charge_bypass_safety_failed,
                                         safetyCheck.getReason()),
                                 Toast.LENGTH_LONG).show();
                         updateTileUI(false);
@@ -90,12 +93,14 @@ public class BypassChargeTileService extends TileService {
                 }
 
                 chargeUtils.enableBypassCharge(true);
-                mainHandler.post(() -> updateTileUI(true));
+                boolean enabled = chargeUtils.isBypassChargeEnabled();
+                mainHandler.post(() -> updateTileUI(enabled));
             });
         } else {
-            updateTileUI(false);
             executorService.execute(() -> {
                 chargeUtils.enableBypassCharge(false);
+                boolean enabled = chargeUtils.isBypassChargeEnabled();
+                mainHandler.post(() -> updateTileUI(enabled));
             });
         }
     }
@@ -103,7 +108,11 @@ public class BypassChargeTileService extends TileService {
     private void updateTileUI(boolean enabled) {
         Tile tile = getQsTile();
         if (tile != null) {
-            tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+            if (!chargeUtils.isBypassChargeSupported()) {
+                tile.setState(Tile.STATE_UNAVAILABLE);
+            } else {
+                tile.setState(enabled ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+            }
             tile.updateTile();
         }
     }

@@ -1,3 +1,4 @@
 hal_attribute_lineage(mlipay)
 attribute devicesettings_gamebar;
 attribute devicesettings_display_controls;
+attribute devicesettings_battery_bypass;

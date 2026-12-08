@@ -73,4 +73,14 @@
         <item quantity="other">%d apps selecionados</item>
     </plurals>
     <string name="vpp_select_apps_dialog_title">Selecionar apps de vídeo</string>
+    <!-- Bypass charging -->
+    <string name="charge_bypass_title">Carregamento direto</string>
+    <string name="charge_bypass_summary">Pause a carga da bateria enquanto usa um carregador de tomada</string>
+    <string name="charge_bypass_warning">A bateria deixa de carregar enquanto este modo está ativo. Desative-o para retomar a carga.</string>
+    <string name="charge_bypass_unavailable">O carregamento direto está indisponível neste dispositivo</string>
+    <string name="charge_bypass_safety_failed">Não foi possível ativar o carregamento direto: %1$s</string>
+    <string name="charge_bypass_ac_not_connected">conecte um carregador de tomada</string>
+    <string name="charge_bypass_temp_too_high">a temperatura da bateria está muito alta (%1$.1f °C)</string>
+    <string name="charge_bypass_level_too_low">o nível da bateria está muito baixo (%1$d%%)</string>
+    <string name="charge_bypass_temp_unavailable">a temperatura da bateria está indisponível</string>
 </resources>

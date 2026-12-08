@@ -1,0 +1,2 @@
+allow devicesettings_battery_bypass vendor_sysfs_battery_supply:dir search;
+allow devicesettings_battery_bypass vendor_sysfs_battery_bypass:file { getattr open read write };

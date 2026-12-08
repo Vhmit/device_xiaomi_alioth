@@ -23,7 +23,7 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.SwitchPreference;
 import org.lineageos.settings.R;
 
-public class ChargeSettingsFragment extends PreferenceFragmentCompat 
+public class ChargeSettingsFragment extends PreferenceFragmentCompat
         implements Preference.OnPreferenceChangeListener {
 
     private static final String KEY_BYPASS_CHARGE = "bypass_charge";
@@ -61,7 +61,7 @@ public class ChargeSettingsFragment extends PreferenceFragmentCompat
                 if (!safetyCheck.isSafe()) {
                     new AlertDialog.Builder(requireActivity())
                             .setTitle(R.string.charge_bypass_title)
-                            .setMessage(getString(R.string.charge_bypass_safety_failed, 
+                            .setMessage(getString(R.string.charge_bypass_safety_failed,
                                     safetyCheck.getReason()))
                             .setPositiveButton(android.R.string.ok, null)
                             .show();
@@ -74,7 +74,7 @@ public class ChargeSettingsFragment extends PreferenceFragmentCompat
                         .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                             chargeUtils.enableBypassCharge(true);
                             if (bypassChargePreference != null) {
-                                bypassChargePreference.setChecked(true);
+                                bypassChargePreference.setChecked(chargeUtils.isBypassChargeEnabled());
                             }
                             try {
                                 BypassChargeTileService.updateTile(requireActivity());
@@ -94,7 +94,7 @@ public class ChargeSettingsFragment extends PreferenceFragmentCompat
                     BypassChargeTileService.updateTile(requireActivity());
                 } catch (Exception e) {
                 }
-                return true;
+                return !chargeUtils.isBypassChargeEnabled();
             }
         }
         return false;
